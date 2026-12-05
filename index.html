@@ -1,0 +1,274 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="description" content="DeepFind is a local search instrument that reads the open web, verifies the actual text, and keeps digging until it proves the match.">
+  <title>DeepFind — search until it finds the thing</title>
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='10' fill='%23070b10'/%3E%3Ccircle cx='32' cy='32' r='16' fill='none' stroke='%23a8d8e8' stroke-width='2'/%3E%3Cpath d='M32 8v12M32 44v12M8 32h12M44 32h12' stroke='%23a8d8e8' stroke-width='2'/%3E%3Ccircle cx='32' cy='32' r='3' fill='%23a8d8e8'/%3E%3C/svg%3E">
+  <link rel="stylesheet" href="{{ url_for('static', filename='fonts.css') }}">
+  <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
+  <script>
+    document.documentElement.classList.add("js");
+    /* Failsafe: only reveal the page if the boot script never ran at all. */
+    document.addEventListener("DOMContentLoaded", function () {
+      setTimeout(function () {
+        if (window.__deepfindBooted) return;
+        document.body.classList.add("ready");
+        var intro = document.getElementById("intro");
+        if (intro) intro.classList.add("gone");
+      }, 6000);
+    });
+  </script>
+  <noscript><style>#intro{display:none!important}html.js .reveal{opacity:1!important;transform:none!important}</style></noscript>
+</head>
+<body>
+  <canvas id="snow" aria-hidden="true"></canvas>
+  <div class="vignette" aria-hidden="true"></div>
+  <div class="grain" aria-hidden="true"></div>
+
+  <div class="intro" id="intro" role="dialog" aria-modal="true" aria-labelledby="intro-title" aria-busy="true">
+    <div class="intro-inner">
+      <div class="sonar" aria-hidden="true">
+        <span class="sonar-ring"></span>
+        <span class="sonar-ring"></span>
+        <span class="sonar-ring"></span>
+        <svg class="intro-mark" viewBox="0 0 48 48" width="42" height="42" fill="none">
+          <circle cx="24" cy="24" r="13" stroke="currentColor" stroke-width="1.2"></circle>
+          <circle cx="24" cy="24" r="2.2" fill="currentColor"></circle>
+          <path d="M24 4v10M24 34v10M4 24h10M34 24h10" stroke="currentColor" stroke-width="1.2"></path>
+        </svg>
+      </div>
+      <div class="intro-word" id="intro-title">DEEP<span>/</span>FIND</div>
+      <div class="intro-build" id="intro-build">Build v{{ version }} · local-first</div>
+      <div class="intro-bar" aria-hidden="true"><i></i></div>
+      <div class="intro-status" aria-live="polite">
+        <span id="intro-status-text">Contacting local server</span>
+        <span class="intro-dots" aria-hidden="true"><i></i><i></i><i></i></span>
+      </div>
+      <button type="button" id="intro-retry" class="intro-retry hidden">Retry connection</button>
+
+      <div class="intro-warning hidden" id="intro-warning">
+        <p class="intro-warning-label">Liability notice</p>
+        <p class="intro-warning-text">
+          DeepFind queries public third-party services and opens pages on your behalf. Results can be
+          incomplete, outdated, blocked, or simply wrong. “Exact” means the phrase appears on a page —
+          not that an item is in stock, safe, legal, correctly priced, or the right edition. Queries
+          leave this machine. You are responsible for verifying anything before you act on it.
+          Provided as-is, with no warranty of any kind.
+        </p>
+        <button type="button" id="intro-accept" class="intro-accept">
+          I understand — continue
+          <span aria-hidden="true">→</span>
+        </button>
+      </div>
+    </div>
+    <p class="intro-foot">No keys · no telemetry · accounts are free</p>
+  </div>
+
+  <header class="masthead">
+    <div class="wrap masthead-inner">
+      <a class="brand" href="/" aria-label="DeepFind home">
+        <svg class="brand-mark" viewBox="0 0 24 24" width="17" height="17" fill="none" aria-hidden="true">
+          <circle cx="12" cy="12" r="6.2" stroke="currentColor" stroke-width="1.3"></circle>
+          <circle cx="12" cy="12" r="1.4" fill="currentColor"></circle>
+          <path d="M12 1.5v4M12 18.5v4M1.5 12h4M18.5 12h4" stroke="currentColor" stroke-width="1.3"></path>
+        </svg>
+        <span class="brand-word">Deep<span>/</span>Find</span>
+        <span class="brand-edition">Ed. 01</span>
+      </a>
+      <div class="masthead-meta">
+        <span>Open web · 9 sources</span>
+        <span>Local · keyless</span>
+        <time id="clock">--:--:--</time>
+        <span class="account-email" title="{{ user_email }}">{{ user_email }}</span>
+        <form class="lock-form" method="post" action="{{ url_for('logout') }}">
+          <button class="lock-btn" type="submit" title="Sign out of this account">Sign out</button>
+        </form>
+      </div>
+    </div>
+  </header>
+
+  <main class="wrap">
+    <section class="hero">
+      <div class="hero-main">
+        <p class="kicker reveal" style="--d:60ms"><span class="kicker-line"></span>A search instrument for the open web</p>
+        <h1 class="reveal" style="--d:150ms">Search until<br>it finds <em>the thing.</em></h1>
+      </div>
+      <aside class="hero-aside reveal" style="--d:260ms">
+        <p>One query fans out across web, source code, questions, packages and media. DeepFind opens the pages, reads the actual text, and keeps digging until it can prove the match.</p>
+        <ol class="hero-index">
+          <li><span>01</span>Fan out</li>
+          <li><span>02</span>Read the page</li>
+          <li><span>03</span>Stop on exact</li>
+        </ol>
+      </aside>
+    </section>
+
+    <form id="search-form" class="search-shell reveal" style="--d:340ms" autocomplete="off">
+      <div class="search-row">
+        <svg class="search-icon" viewBox="0 0 24 24" width="20" height="20" fill="none" aria-hidden="true">
+          <circle cx="10.5" cy="10.5" r="6.6" stroke="currentColor" stroke-width="1.4"></circle>
+          <path d="m15.5 15.5 5.2 5.2" stroke="currentColor" stroke-width="1.4" stroke-linecap="round"></path>
+        </svg>
+        <label class="sr-only" for="query">What are you looking for?</label>
+        <input id="query" name="query" type="text" maxlength="400" spellcheck="false"
+               placeholder="A file, a function, a product, a paper, a scene…">
+        <button id="search-btn" class="search-btn" type="submit">
+          <span>Deep search</span>
+          <svg viewBox="0 0 24 24" width="16" height="16" fill="none" aria-hidden="true">
+            <path d="M4 12h15M13 6l6 6-6 6" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"></path>
+          </svg>
+        </button>
+      </div>
+
+      <div class="under-search">
+        <div class="modes" role="group" aria-label="Search mode">
+          <button type="button" class="mode-chip active" data-mode="auto" title="Detect the best sources automatically">Auto</button>
+          <button type="button" class="mode-chip" data-mode="web" title="General web, reference, discussions and video">Web</button>
+          <button type="button" class="mode-chip" data-mode="code" title="GitHub repositories and source code">Code</button>
+          <button type="button" class="mode-chip" data-mode="qa" title="Stack Overflow and discussions">Q&amp;A</button>
+          <button type="button" class="mode-chip" data-mode="packages" title="npm packages and repositories">Packages</button>
+          <button type="button" class="mode-chip" data-mode="media" title="Video, film, music and books">Media</button>
+        </div>
+        <div class="toggles">
+          <label class="switch" title="Keep searching until the exact phrase appears verbatim on a page">
+            <input type="checkbox" id="exact">
+            <span class="switch-track" aria-hidden="true"><span class="switch-thumb"></span></span>
+            <span class="switch-label">Exact phrase</span>
+          </label>
+          <button type="button" id="advanced-toggle" class="ghost-link" aria-expanded="false">Options</button>
+        </div>
+      </div>
+    </form>
+
+    <div id="advanced" class="advanced hidden">
+      <div class="adv-field">
+        <label for="include">Only these sites <span>optional</span></label>
+        <input id="include" type="text" placeholder="github.com, docs.python.org">
+      </div>
+      <div class="adv-field">
+        <label for="exclude">Skip these sites <span>optional</span></label>
+        <input id="exclude" type="text" placeholder="pinterest.com, quora.com">
+      </div>
+      <div class="adv-field">
+        <label for="rounds">Search rounds <span>deeper</span></label>
+        <select id="rounds">
+          <option value="1">1 — quick</option>
+          <option value="2">2</option>
+          <option value="3" selected>3 — balanced</option>
+          <option value="4">4</option>
+          <option value="5">5 — exhaustive</option>
+        </select>
+      </div>
+      <div class="adv-field">
+        <label for="budget">Time budget</label>
+        <select id="budget">
+          <option value="20">20 seconds</option>
+          <option value="35">35 seconds</option>
+          <option value="45" selected>45 seconds</option>
+          <option value="70">70 seconds</option>
+          <option value="100">100 seconds</option>
+        </select>
+      </div>
+    </div>
+
+    <div class="examples reveal" style="--d:400ms">
+      <span class="examples-label">Try</span>
+      <button type="button" class="example" data-query="flask SSE endpoint source code">flask SSE endpoint source code</button>
+      <button type="button" class="example" data-query="atomic habits hardcover first edition">atomic habits hardcover</button>
+      <button type="button" class="example" data-query="rust E0502 borrow checker fix">rust E0502 fix</button>
+      <button type="button" class="example" data-query="npm package stream csv parser">npm csv stream parser</button>
+      <button type="button" class="example" data-query="deep sea documentary 2024">deep sea documentary</button>
+    </div>
+
+    <div id="recent-wrap" class="recent hidden">
+      <span class="examples-label">Recent</span>
+      <div id="recent" class="recent-list"></div>
+    </div>
+
+    <section class="principles reveal" style="--d:480ms" aria-label="How it works">
+      <article class="principle">
+        <span class="principle-num">01</span>
+        <h2>Nine sources, one sweep</h2>
+        <p>Web, Wikipedia, GitHub, grep.app, Stack Overflow, Hacker News, npm, Open Library and YouTube, queried in parallel.</p>
+      </article>
+      <article class="principle">
+        <span class="principle-num">02</span>
+        <h2>It reads the page</h2>
+        <p>Top candidates are fetched and checked against the words you actually asked for — not just a title that ranked well.</p>
+      </article>
+      <article class="principle">
+        <span class="principle-num">03</span>
+        <h2>It stops on exact</h2>
+        <p>Demand a phrase and it keeps searching round after round until that phrase is verified, or the budget runs out.</p>
+      </article>
+    </section>
+
+    <section id="run-section" class="run hidden" aria-live="polite">
+      <div class="run-top">
+        <div class="run-title">
+          <span class="radar" id="spinner" aria-hidden="true">
+            <span class="radar-sweep"></span>
+            <span class="radar-core"></span>
+          </span>
+          <div class="run-copy">
+            <p class="run-label" id="run-label">Search in progress</p>
+            <h2 id="stage-text">Starting</h2>
+            <p id="run-query" class="run-query"></p>
+          </div>
+        </div>
+        <div class="run-timing">
+          <span id="timer">0.0s</span>
+          <small>elapsed</small>
+        </div>
+      </div>
+
+      <div class="progress-track" role="progressbar" aria-label="Search progress" aria-valuemin="0" aria-valuemax="100" aria-valuenow="2" id="progress-track">
+        <div id="progress-bar"></div>
+      </div>
+      <div class="progress-meta">
+        <span id="progress-pct">2%</span>
+        <span id="run-stats">warming up sources</span>
+      </div>
+
+      <details id="log-details" class="log-details">
+        <summary><span>Live search log</span><span id="log-count" class="log-count">0</span></summary>
+        <div id="log-list" class="log-list"></div>
+      </details>
+    </section>
+
+    <div id="error-box" class="error-box hidden" role="alert"></div>
+
+    <section id="results-section" class="results hidden">
+      <div id="verdict" class="verdict">
+        <div id="verdict-icon" class="verdict-icon" aria-hidden="true"></div>
+        <div class="verdict-copy">
+          <p class="verdict-label">Result</p>
+          <h2 id="verdict-title"></h2>
+          <p id="verdict-text"></p>
+        </div>
+        <button type="button" id="deepen" class="deepen hidden">Search deeper <span aria-hidden="true">→</span></button>
+      </div>
+
+      <div class="result-toolbar">
+        <div id="tabs" class="tabs" role="tablist" aria-label="Filter results"></div>
+        <div id="source-summary" class="source-summary"></div>
+      </div>
+
+      <div id="results-list" class="results-list"></div>
+      <p id="no-filter-results" class="no-filter hidden">No results in this category — try another tab.</p>
+    </section>
+  </main>
+
+  <footer class="footer">
+    <div class="wrap footer-inner">
+      <div class="footer-brand">Deep<span>/</span>Find <b>v{{ version }}</b></div>
+      <p>Nine public sources. No keys, no telemetry. Exact matching checks page text — it cannot guarantee stock, price or physical availability.</p>
+    </div>
+  </footer>
+
+  <script src="{{ url_for('static', filename='snow.js') }}"></script>
+  <script src="{{ url_for('static', filename='app.js') }}"></script>
+</body>
+</html>
