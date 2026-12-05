@@ -1,0 +1,13 @@
+.venv
+__pycache__
+*.py[cod]
+*.db
+*.db-*
+*.db.secret
+.deepfind_secret
+.pytest_cache
+*.log
+.git
+.gitignore
+run.bat
+DEPLOY.md

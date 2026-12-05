@@ -1,0 +1,26 @@
+# Render Blueprint — paid Starter plan with a persistent disk.
+#
+# A disk is required for accounts to survive restarts. Render's free plan has
+# an ephemeral filesystem, so accounts reset when the service sleeps or
+# redeploys. To try free mode, delete the `disk:` block and set `plan: free`.
+services:
+  - type: web
+    name: deepfind
+    runtime: docker
+    plan: starter
+    region: oregon
+    healthCheckPath: /api/health
+    autoDeploy: true
+    envVars:
+      - key: DEEPFIND_DB
+        value: /var/data/deepfind.db
+      - key: DEEPFIND_TRUST_PROXY
+        value: "1"
+      - key: DEEPFIND_COOKIE_SECURE
+        value: "1"
+      - key: DEEPFIND_SECRET
+        generateValue: true
+    disk:
+      name: deepfind-data
+      mountPath: /var/data
+      sizeGB: 1
